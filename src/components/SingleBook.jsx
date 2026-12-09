@@ -1,4 +1,3 @@
-import { Component } from "react";
 import { Card, Col } from "react-bootstrap";
 
 const euro = new Intl.NumberFormat("it-IT", {
@@ -6,9 +5,7 @@ const euro = new Intl.NumberFormat("it-IT", {
   currency: "EUR",
 });
 
-class SingleBook extends Component {
-  render() {
-    const { book, isSelected, onSelect } = this.props;
+const SingleBook = ({ book, isSelected, onSelect }) => {
     return (
       <Col xs={12} sm={6} lg={4}>
         <Card
@@ -23,7 +20,6 @@ class SingleBook extends Component {
         </Card>
       </Col>
     );
-  }
 }
 
 export default SingleBook;

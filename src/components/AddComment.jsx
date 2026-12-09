@@ -1,39 +1,35 @@
-import { Component } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
 import { COMMENTS_URL, authHeaders } from "../config";
 
 const EMPTY = { comment: "", rate: "1" };
 
-class AddComment extends Component {
-  state = {
-    comment: { ...EMPTY },
-    esito: null,
-    isSending: false,
-  };
-  
-  componentDidUpdate(prevProps) {
-    if (prevProps.asin !== this.props.asin) {
-      this.setState({ comment: { ...EMPTY }, esito: null });
-    }
-  }
+const AddComment = ({ asin, onCommentAdded }) => {
+  const [comment, setComment] = useState({ ...EMPTY });
+  const [esito, setEsito] = useState(null);
+  const [isSending, setIsSending] = useState(false);
 
-  handleChange = (e) => {
+  useEffect(() => {
+    setComment({ ...EMPTY });
+    setEsito(null);
+  }, [asin]);
+
+  const handleChange = (e) => {
     const { name, value } = e.target;
-    this.setState((prev) => ({
-      comment: { ...prev.comment, [name]: value },
-    }));
+    setComment((prev) => ({ ...prev, [name]: value }));
   };
 
-  sendComment = async (e) => {
+  const sendComment = async (e) => {
     e.preventDefault();
-    this.setState({ isSending: true, esito: null });
+    setIsSending(true);
+    setEsito(null);
     try {
       const response = await fetch(COMMENTS_URL, {
         method: "POST",
         body: JSON.stringify({
-          comment: this.state.comment.comment,
-          rate: Number(this.state.comment.rate),
-          elementId: this.props.asin,
+          comment: comment.comment,
+          rate: Number(comment.rate),
+          elementId: asin,
         }),
         headers: {
           "Content-Type": "application/json",
@@ -41,61 +37,58 @@ class AddComment extends Component {
         },
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      this.setState({ comment: { ...EMPTY }, esito: "ok" });
-      this.props.onCommentAdded();
+      setComment({ ...EMPTY });
+      setEsito("ok");
+      onCommentAdded();
     } catch (err) {
-      this.setState({ esito: `Invio non riuscito (${err.message})` });
+      setEsito(`Invio non riuscito (${err.message})`);
     } finally {
-      this.setState({ isSending: false });
+      setIsSending(false);
     }
   };
 
-  render() {
-    const { comment, esito, isSending } = this.state;
+  return (
+    <Form onSubmit={sendComment} className="mb-3">
+      <Form.Group className="mb-2" controlId="commentText">
+        <Form.Label>Recensione</Form.Label>
+        <Form.Control
+          type="text"
+          name="comment"
+          placeholder="Inserisci qui il testo"
+          value={comment.comment}
+          onChange={handleChange}
+          required
+        />
+      </Form.Group>
 
-    return (
-      <Form onSubmit={this.sendComment} className="mb-3">
-        <Form.Group className="mb-2" controlId="commentText">
-          <Form.Label>Recensione</Form.Label>
-          <Form.Control
-            type="text"
-            name="comment"
-            placeholder="Inserisci qui il testo"
-            value={comment.comment}
-            onChange={this.handleChange}
-            required
-          />
-        </Form.Group>
+      <Form.Group className="mb-3" controlId="commentRate">
+        <Form.Label>Valutazione</Form.Label>
+        <Form.Select
+          name="rate"
+          value={comment.rate}
+          onChange={handleChange}
+        >
+          {["1", "2", "3", "4", "5"].map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </Form.Select>
+      </Form.Group>
 
-        <Form.Group className="mb-3" controlId="commentRate">
-          <Form.Label>Valutazione</Form.Label>
-          <Form.Select
-            name="rate"
-            value={comment.rate}
-            onChange={this.handleChange}
-          >
-            {["1", "2", "3", "4", "5"].map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </Form.Select>
-        </Form.Group>
-
-        <Button type="submit" disabled={isSending}>
-          {isSending ? "Invio…" : "Invia"}
-        </Button>
-        {esito === "ok" && (
-          <Alert variant="success" className="mt-2">
-            Recensione inviata!
-          </Alert>
-        )}
-        {esito && esito !== "ok" && (
-          <Alert variant="danger" className="mt-2">
-            Errore: {esito}
-          </Alert>
-        )}
-      </Form>
-    );
-  }
-}
+      <Button type="submit" disabled={isSending}>
+        {isSending ? "Invio…" : "Invia"}
+      </Button>
+      {esito === "ok" && (
+        <Alert variant="success" className="mt-2">
+          Recensione inviata!
+        </Alert>
+      )}
+      {esito && esito !== "ok" && (
+        <Alert variant="danger" className="mt-2">
+          Errore: {esito}
+        </Alert>
+      )}
+    </Form>
+  );
+};
 
 export default AddComment;

@@ -1,99 +1,76 @@
-import { Component } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COMMENTS_URL, TOKEN, authHeaders } from "../config";
 import CommentList from "./CommentList";
 import AddComment from "./AddComment";
 import Loading from "./Loading";
 import ErrorAlert from "./ErrorAlert";
 
-class CommentArea extends Component {
-  state = {
-    comments: [],
-    isLoading: false,
-    errore: null,
-  };
+const CommentArea = ({ asin }) => {
+  const [comments, setComments] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errore, setErrore] = useState(null);
+  const controllerRef = useRef(null);
 
-  componentDidMount() {
-    if (this.props.asin) {
-      this.fetchComments();
-    }
-  }
-
-  componentDidUpdate(prevProps) {
-    if (prevProps.asin !== this.props.asin && this.props.asin) {
-      this.fetchComments();
-    }
-  }
-
-  componentWillUnmount() {
-    this.controller?.abort();
-  }
-
-  fetchComments = async () => {
+  const fetchComments = async () => {
     if (!TOKEN) {
-      this.setState({
-        errore: "manca VITE_API_TOKEN nel file .env (poi riavvia npm run dev)",
-      });
+      setErrore("manca VITE_API_TOKEN nel file .env (poi riavvia npm run dev)");
       return;
     }
-    this.controller?.abort();
+    controllerRef.current?.abort();
     const controller = new AbortController();
-    this.controller = controller;
+    controllerRef.current = controller;
 
-    this.setState({ isLoading: true, errore: null });
+    setIsLoading(true);
+    setErrore(null);
     try {
-      const response = await fetch(COMMENTS_URL + this.props.asin, {
+      const response = await fetch(COMMENTS_URL + asin, {
         headers: authHeaders(),
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const comments = await response.json();
-      this.setState({ comments });
+      const data = await response.json();
+      setComments(data);
     } catch (err) {
-      if (err.name !== "AbortError") this.setState({ errore: err.message });
+      if (err.name !== "AbortError") setErrore(err.message);
     } finally {
-      if (!controller.signal.aborted) this.setState({ isLoading: false });
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   };
 
-  deleteComment = async (id) => {
+  // sostituisce componentDidMount + componentDidUpdate + componentWillUnmount
+  useEffect(() => {
+    if (asin) fetchComments();
+    return () => controllerRef.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asin]);
+
+  const deleteComment = async (id) => {
     try {
       const response = await fetch(COMMENTS_URL + id, {
         method: "DELETE",
         headers: authHeaders(),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      this.setState((prev) => ({
-        comments: prev.comments.filter((c) => c._id !== id),
-      }));
+      setComments((prev) => prev.filter((c) => c._id !== id));
     } catch (err) {
-      this.setState({ errore: `eliminazione non riuscita (${err.message})` });
+      setErrore(`eliminazione non riuscita (${err.message})`);
     }
   };
 
-  render() {
-    return (
-      <div>
-        {this.state.errore && <ErrorAlert message={this.state.errore} />}
-        <AddComment
-          asin={this.props.asin}
-          onCommentAdded={this.fetchComments}
-        />
-        <h6 className="mt-3">Recensioni</h6>
-        {this.state.isLoading && <Loading />}
-        {!this.state.isLoading &&
-          !this.state.errore &&
-          this.state.comments.length === 0 && (
-            <p className="text-body-secondary small">
-              Nessuna recensione: scrivi la prima!
-            </p>
-          )}
-        <CommentList
-          comments={this.state.comments}
-          onDelete={this.deleteComment}
-        />
-      </div>
-    );
-  }
-}
+  return (
+    <div>
+      {errore && <ErrorAlert message={errore} />}
+      <AddComment asin={asin} onCommentAdded={fetchComments} />
+      <h6 className="mt-3">Recensioni</h6>
+      {isLoading && <Loading />}
+      {!isLoading && !errore && comments.length === 0 && (
+        <p className="text-body-secondary small">
+          Nessuna recensione: scrivi la prima!
+        </p>
+      )}
+      <CommentList comments={comments} onDelete={deleteComment} />
+    </div>
+  );
+};
 
 export default CommentArea;
